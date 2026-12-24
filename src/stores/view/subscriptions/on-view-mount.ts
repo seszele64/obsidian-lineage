@@ -20,7 +20,10 @@ import { applyInactiveNodeOpacity } from 'src/stores/view/subscriptions/effects/
 import { loadCollapsedSectionsFromSettings } from 'src/stores/view/subscriptions/actions/view/load-collapsed-sections-from-settings';
 import { applyHeadingsFontSize } from 'src/stores/view/subscriptions/effects/css-variables/apply-headings-font-size';
 
-const applySettingsToView = (view: LineageView) => {
+const applySettingsToView = (
+    view: LineageView,
+    subscriptions: Set<() => void>,
+) => {
     const state = view.plugin.settings.getValue();
     applyFontSize(view, state.view.fontSize);
     applyHeadingsFontSize(view, state.view.h1FontSize_em);
@@ -33,7 +36,7 @@ const applySettingsToView = (view: LineageView) => {
     applyCardsGap(view, state.view.cardsGap);
     if (!view.container) return;
     applyZoomLevel(view, state.view.zoomLevel);
-    attachCheckboxListener(view);
+    subscriptions.add(attachCheckboxListener(view));
 };
 
 export const onViewMount = (view: LineageView) => {
@@ -54,11 +57,11 @@ export const onViewMount = (view: LineageView) => {
 
     loadPinnedNodesToDocument(view);
     markUnresolvedLinks(view);
-    applySettingsToView(view);
+    applySettingsToView(view, subscriptions);
     attachHoverPreviewListener(view);
     attachWheelScrollListener(view);
     documentStore.dispatch({ type: 'document/meta/refresh-group-parent-ids' });
-    attachCloseModalsListener(view);
+    subscriptions.add(attachCloseModalsListener(view));
     view.rulesProcessor.onRulesUpdate();
     view.zoomFactor = view.plugin.settings.getValue().view.zoomLevel;
 

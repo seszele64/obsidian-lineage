@@ -135,10 +135,25 @@ export class LineageView extends TextFileView {
             documentReducer,
             this.onViewStoreError as OnError<DocumentStoreAction>,
         );
-        if (this.inlineEditor) await this.inlineEditor.unloadFile();
-        for (const s of this.onDestroyCallbacks) {
-            s();
+        let hasError = false;
+        let error: unknown;
+        try {
+            if (this.inlineEditor) await this.inlineEditor.unloadFile();
+        } catch (e) {
+            hasError = true;
+            error = e;
         }
+        for (const s of this.onDestroyCallbacks) {
+            try {
+                s();
+            } catch (e) {
+                if (!hasError) {
+                    hasError = true;
+                    error = e;
+                }
+            }
+        }
+        if (hasError) throw error;
         refreshActiveViewOfDocument(this);
     }
 

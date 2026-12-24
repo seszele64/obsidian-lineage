@@ -129,23 +129,53 @@ export class InlineEditor {
     unloadNode(nodeId?: string, discardChanges = false) {
         const currentNodeId = this.nodeId;
         if (nodeId && nodeId !== currentNodeId) return;
+        let hasError = false;
+        let error: unknown;
+        const runCleanup = (step: () => void) => {
+            try {
+                step();
+            } catch (e) {
+                if (!hasError) {
+                    hasError = true;
+                    error = e;
+                }
+            }
+        };
         if (currentNodeId && !discardChanges) {
-            this.saveContent();
-            const cursor = this.getCursor();
-            this.cursorPositions.set(currentNodeId, cursor);
+            runCleanup(() => {
+                this.saveContent();
+                const cursor = this.getCursor();
+                this.cursorPositions.set(currentNodeId, cursor);
+            });
         }
-        this.nodeId = null;
-        if (this.target) {
-            this.view.plugin.app.workspace.activeEditor = null;
-            this.target.removeEventListener('focusin', this.setActiveEditor);
-            this.target.empty();
-            this.target = null;
+        runCleanup(() => {
+            this.nodeId = null;
+        });
+        const target = this.target;
+        if (target) {
+            runCleanup(() => {
+                this.view.plugin.app.workspace.activeEditor = null;
+            });
+            runCleanup(() => {
+                target.removeEventListener('focusin', this.setActiveEditor);
+            });
+            runCleanup(() => {
+                target.empty();
+            });
+            runCleanup(() => {
+                this.target = null;
+            });
         }
-        for (const subscription of this.subscriptions) {
-            subscription();
+        for (const subscription of [...this.subscriptions]) {
+            runCleanup(() => {
+                subscription();
+            });
             this.subscriptions.delete(subscription);
         }
-        this.unlockFile();
+        runCleanup(() => {
+            this.unlockFile();
+        });
+        if (hasError) throw error;
     }
 
     async onload() {
@@ -188,12 +218,27 @@ export class InlineEditor {
     }
 
     async unloadFile() {
-        const file = this.inlineView.file;
-        if (file) {
-            this.inlineView.file = null;
-            await this.inlineView.onUnloadFile(file);
+        let hasError = false;
+        let error: unknown;
+        try {
+            const file = this.inlineView.file;
+            if (file) {
+                this.inlineView.file = null;
+                await this.inlineView.onUnloadFile(file);
+            }
+        } catch (e) {
+            hasError = true;
+            error = e;
         }
-        this.unloadNode();
+        try {
+            this.unloadNode();
+        } catch (e) {
+            if (!hasError) {
+                hasError = true;
+                error = e;
+            }
+        }
+        if (hasError) throw error;
     }
 
     private setActiveEditor = () => {

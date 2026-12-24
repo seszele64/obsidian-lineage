@@ -2,6 +2,7 @@ import { LineageView } from 'src/view/view';
 import { uiControlsStore } from 'src/stores/view/derived/ui-controls-store';
 
 export const attachCloseModalsListener = (view: LineageView) => {
+    let active = true;
     const listener = (e: MouseEvent) => {
         const target = e.target as HTMLElement;
         const isInsideModal = target.closest('.lineage-modal');
@@ -22,11 +23,16 @@ export const attachCloseModalsListener = (view: LineageView) => {
             controls.showStyleRulesModal*/
         ) {
             setTimeout(() => {
+                if (!active) return;
                 view.contentEl.addEventListener('click', listener);
             }, 0);
         }
     });
+    let cleanedUp = false;
     return () => {
+        if (cleanedUp) return;
+        cleanedUp = true;
+        active = false;
         view.contentEl.removeEventListener('click', listener);
         unsub();
     };

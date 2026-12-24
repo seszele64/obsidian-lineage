@@ -35,6 +35,7 @@ import {
 import { onVaultEvent } from 'src/stores/plugin/subscriptions/on-vault-event';
 import { onWorkspaceEvent } from 'src/stores/plugin/subscriptions/on-workspace-event';
 import { SettingsActions } from 'src/stores/settings/settings-store-actions';
+import { unlockAllFiles } from 'src/obsidian/helpers/inline-editor/helpers/unlock-file';
 
 export type SettingsStore = Store<Settings, SettingsActions>;
 export type PluginStore = Store<PluginState, PluginStoreActions>;
@@ -119,6 +120,7 @@ export default class Lineage extends Plugin {
 
     onunload() {
         super.onunload();
+        unlockAllFiles(this);
         for (const timeout of this.timeoutReferences) {
             clearTimeout(timeout);
         }
